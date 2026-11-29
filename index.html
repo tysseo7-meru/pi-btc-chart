@@ -98,7 +98,8 @@
 <script>
 'use strict';
 /* ================= Pi sign-in ================= */
-var IS_PROD_HOST = /(^|\.)pages\.dev$/.test(location.hostname);
+/* This build is registered as a TESTNET (Staging) app, so the Pi SDK stays in sandbox mode on every host. If a Production (mainnet) registration is ever made for this app, switch sandbox by host then. */
+var IS_PROD_HOST = false;
 var gateMsg = document.getElementById('gateMsg');
 
 function gateError(html) { gateMsg.innerHTML = '<span class="err">' + html + '</span>'; }
