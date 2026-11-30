@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>PI/BTC チャート</title>
-<meta name="description" content="PI/USDTとBTC/USDTのロウソク足チャートと、PI÷BTCの価格比・相関を見るアプリ">
+<title>PI/BTC Chart</title>
+<meta name="description" content="Candlestick charts for PI/USDT and BTC/USDT, plus the PI÷BTC price ratio and correlation">
 <script src="https://sdk.minepi.com/pi-sdk.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -25,6 +25,7 @@
   .tfbtn { background: #171c26; color: #c6cdd8; border: 1px solid #2a3140; border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
   .tfbtn.on { background: #2f6fed; border-color: #2f6fed; color: #fff; font-weight: 700; }
   #refreshBtn { background: #171c26; color: #c6cdd8; border: 1px solid #2a3140; border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; margin-left: auto; }
+  #langBtn { background: #171c26; color: #c6cdd8; border: 1px solid #2a3140; border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 6px; margin: 6px 0 12px; }
   .stat { background: #12161f; border: 1px solid #232a38; border-radius: 10px; padding: 8px 10px; }
   .stat .k { color: #8b94a3; font-size: 11px; }
@@ -44,35 +45,36 @@
 <body>
 
 <div id="pi-gate">
-  <div class="ttl">PI/BTC チャート</div>
-  <div id="gateMsg">Piに接続しています…</div>
+  <div class="ttl">PI/BTC Chart</div>
+  <div id="gateMsg">Connecting to Pi…</div>
 </div>
 
 <div id="app">
   <header>
     <div>
-      <h1>PI/BTC チャート</h1>
-      <div class="sub">PI/USDT・BTC/USDT ロウソク足と価格比</div>
+      <h1>PI/BTC Chart</h1>
+      <div class="sub" id="subLine">PI/USDT &amp; BTC/USDT candlesticks and price ratio</div>
     </div>
     <div id="userLine"></div>
   </header>
 
   <div class="tfrow" id="tfRow">
-    <button class="tfbtn" data-tf="15m">15分</button>
-    <button class="tfbtn on" data-tf="1H">1時間</button>
-    <button class="tfbtn" data-tf="4H">4時間</button>
-    <button class="tfbtn" data-tf="1D">日足</button>
-    <button class="tfbtn" data-tf="1W">週足</button>
-    <button id="refreshBtn">更新</button>
+    <button class="tfbtn" data-tf="15m">15m</button>
+    <button class="tfbtn on" data-tf="1H">1H</button>
+    <button class="tfbtn" data-tf="4H">4H</button>
+    <button class="tfbtn" data-tf="1D">1D</button>
+    <button class="tfbtn" data-tf="1W">1W</button>
+    <button id="refreshBtn">Refresh</button>
+    <button id="langBtn">日本語</button>
   </div>
 
   <div class="stats">
     <div class="stat"><div class="k">PI/USDT</div><div class="v" id="stPi">—</div></div>
     <div class="stat"><div class="k">BTC/USDT</div><div class="v" id="stBtc">—</div></div>
-    <div class="stat"><div class="k">比率 PI÷BTC</div><div class="v" id="stRatio">—</div></div>
-    <div class="stat"><div class="k">相関係数（全期間）</div><div class="v" id="stCorr">—</div></div>
-    <div class="stat"><div class="k">相関（直近30本）</div><div class="v" id="stCorr30">—</div></div>
-    <div class="stat"><div class="k">比率の変化（全期間）</div><div class="v" id="stRatioChg">—</div></div>
+    <div class="stat"><div class="k" id="kRatio">Ratio PI÷BTC</div><div class="v" id="stRatio">—</div></div>
+    <div class="stat"><div class="k" id="kCorr">Correlation (all)</div><div class="v" id="stCorr">—</div></div>
+    <div class="stat"><div class="k" id="kCorr30">Correlation (last 30)</div><div class="v" id="stCorr30">—</div></div>
+    <div class="stat"><div class="k" id="kRatioChg">Ratio change (all)</div><div class="v" id="stRatioChg">—</div></div>
   </div>
 
   <section>
@@ -86,17 +88,92 @@
   </section>
 
   <section>
-    <h2>価格比 PI÷BTC <span class="last" id="lastRatio"></span></h2>
-    <div class="note">比率が上がる＝PIがBTCより強い動き。下がる＝PIがBTCより弱い動き。表示は×100万した値です。</div>
+    <h2><span id="ratioTitle">Ratio PI÷BTC</span> <span class="last" id="lastRatio"></span></h2>
+    <div class="note" id="ratioNote">Rising ratio = PI is moving stronger than BTC. Falling = PI is moving weaker than BTC. Values are shown multiplied by 1,000,000.</div>
     <canvas id="chRatio" height="170"></canvas>
   </section>
 
-  <div id="statusLine">読み込み中…</div>
-  <div id="verTag">PI/BTC Chart Pi v1</div>
+  <div id="statusLine">Loading…</div>
+  <div id="verTag">PI/BTC Chart Pi v2</div>
 </div>
 
 <script>
 'use strict';
+/* ================= Language (default: English) ================= */
+var LANG = 'en';
+try { LANG = localStorage.getItem('pibtc_lang') || 'en'; } catch (e) { /* keep default */ }
+if (LANG !== 'ja') LANG = 'en';
+var STR = {
+  en: {
+    gateConnecting: 'Connecting to Pi…',
+    gateNoSdk: 'Sign-in is not available in this browser.<br>Please open this app in the Pi Browser.',
+    gateSlow: 'Sign-in is taking a while.<br>Please reopen this app from its link in the Pi Browser.',
+    gateFail: 'Could not sign in.<br>Please open this app from its link in the Pi Browser.',
+    sub: 'PI/USDT & BTC/USDT candlesticks and price ratio',
+    refresh: 'Refresh',
+    kRatio: 'Ratio PI÷BTC',
+    kCorr: 'Correlation (all)',
+    kCorr30: 'Correlation (last 30)',
+    kRatioChg: 'Ratio change (all)',
+    ratioTitle: 'Ratio PI÷BTC',
+    ratioNote: 'Rising ratio = PI is moving stronger than BTC. Falling = PI is moving weaker than BTC. Values are shown multiplied by 1,000,000.',
+    ratioScale: ' (×1M)',
+    loading: 'Loading…',
+    fewData: 'Not enough time-aligned data. Please try another timeframe.',
+    fetched: 'Fetched {time} / {n} bars / Source: OKX (fallback Gate.io)',
+    fetchFail: 'Could not fetch data. Check your connection and tap Refresh.'
+  },
+  ja: {
+    gateConnecting: 'Piに接続しています…',
+    gateNoSdk: 'このブラウザではサインインできません。<br>Piブラウザで開いてください。',
+    gateSlow: 'サインインに時間がかかっています。<br>Piブラウザでこのアプリのリンクから開き直してください。',
+    gateFail: 'サインインできませんでした。<br>Piブラウザでこのアプリのリンクから開いてください。',
+    sub: 'PI/USDT・BTC/USDT ロウソク足と価格比',
+    refresh: '更新',
+    kRatio: '比率 PI÷BTC',
+    kCorr: '相関係数（全期間）',
+    kCorr30: '相関（直近30本）',
+    kRatioChg: '比率の変化（全期間）',
+    ratioTitle: '価格比 PI÷BTC',
+    ratioNote: '比率が上がる＝PIがBTCより強い動き。下がる＝PIがBTCより弱い動き。表示は×100万した値です。',
+    ratioScale: '（×100万）',
+    loading: '読み込み中…',
+    fewData: '時刻の合うデータが不足しています。時間足を変えてお試しください。',
+    fetched: '取得時刻 {time} ／ {n}本 ／ データ: OKX（予備 Gate.io）',
+    fetchFail: 'データを取得できませんでした。通信環境を確認して「更新」を押してください。'
+  }
+};
+var TF_LABEL = { '15m': ['15m', '15分'], '1H': ['1H', '1時間'], '4H': ['4H', '4時間'], '1D': ['1D', '日足'], '1W': ['1W', '週足'] };
+function t(key) { return STR[LANG][key]; }
+var chartsStarted = false;
+
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.getElementById('subLine').textContent = t('sub');
+  document.getElementById('refreshBtn').textContent = t('refresh');
+  document.getElementById('langBtn').textContent = (LANG === 'en') ? '日本語' : 'English';
+  document.getElementById('kRatio').textContent = t('kRatio');
+  document.getElementById('kCorr').textContent = t('kCorr');
+  document.getElementById('kCorr30').textContent = t('kCorr30');
+  document.getElementById('kRatioChg').textContent = t('kRatioChg');
+  document.getElementById('ratioTitle').textContent = t('ratioTitle');
+  document.getElementById('ratioNote').textContent = t('ratioNote');
+  document.querySelectorAll('.tfbtn').forEach(function (b) {
+    var lab = TF_LABEL[b.getAttribute('data-tf')];
+    if (lab) b.textContent = lab[LANG === 'ja' ? 1 : 0];
+  });
+  var gate = document.getElementById('pi-gate');
+  if (gate.style.display !== 'none' && !document.querySelector('#gateMsg .err')) {
+    document.getElementById('gateMsg').textContent = t('gateConnecting');
+  }
+}
+document.getElementById('langBtn').addEventListener('click', function () {
+  LANG = (LANG === 'en') ? 'ja' : 'en';
+  try { localStorage.setItem('pibtc_lang', LANG); } catch (e) { /* ignore */ }
+  applyLang();
+  if (chartsStarted) loadAll();
+});
+
 /* ================= Pi sign-in ================= */
 /* This build is registered as a TESTNET (Staging) app, so the Pi SDK stays in sandbox mode on every host. If a Production (mainnet) registration is ever made for this app, switch sandbox by host then. */
 var IS_PROD_HOST = false;
@@ -107,8 +184,9 @@ function gateError(html) { gateMsg.innerHTML = '<span class="err">' + html + '</
 function onIncompletePaymentFound(payment) { /* this app takes no payments */ }
 
 function piBoot() {
+  gateMsg.textContent = t('gateConnecting');
   if (!window.Pi) {
-    gateError('このブラウザではサインインできません。<br>Piブラウザで開いてください。');
+    gateError(t('gateNoSdk'));
     return;
   }
   try {
@@ -116,7 +194,7 @@ function piBoot() {
   } catch (e) { /* already initialized */ }
   var done = false;
   var watchdog = setTimeout(function () {
-    if (!done) gateError('サインインに時間がかかっています。<br>Piブラウザでこのアプリのリンクから開き直してください。');
+    if (!done) gateError(t('gateSlow'));
   }, 60000);
   Pi.authenticate(['username'], onIncompletePaymentFound).then(function (auth) {
     done = true; clearTimeout(watchdog);
@@ -127,10 +205,10 @@ function piBoot() {
     startCharts();
   }).catch(function (err) {
     done = true; clearTimeout(watchdog);
-    gateError('サインインできませんでした。<br>Piブラウザでこのアプリのリンクから開いてください。');
+    gateError(t('gateFail'));
   });
 }
-window.addEventListener('load', piBoot);
+window.addEventListener('load', function () { applyLang(); piBoot(); });
 
 /* ================= Chart data ================= */
 var TF = '1H';
@@ -278,13 +356,13 @@ function setStatus(html, isErr) {
 }
 
 function loadAll() {
-  setStatus('読み込み中…');
+  setStatus(t('loading'));
   Promise.all([fetchPair('PI-USDT', 'PI_USDT'), fetchPair('BTC-USDT', 'BTC_USDT')]).then(function (res) {
     var pi = res[0], btc = res[1];
     var btcByT = {};
     btc.forEach(function (b) { btcByT[b.t] = b; });
     var aligned = pi.filter(function (p) { return btcByT[p.t]; });
-    if (aligned.length < 10) { setStatus('時刻の合うデータが不足しています。時間足を変えてお試しください。', true); return; }
+    if (aligned.length < 10) { setStatus(t('fewData'), true); return; }
     var btcAligned = aligned.map(function (p) { return btcByT[p.t]; });
     var ratio = aligned.map(function (p, i) { return { t: p.t, c: p.c / btcAligned[i].c }; });
 
@@ -296,7 +374,7 @@ function loadAll() {
     var lastRatio = ratio[ratio.length - 1].c;
     document.getElementById('lastPi').textContent = fmtPrice(lastPi.c) + ' USDT';
     document.getElementById('lastBtc').textContent = fmtPrice(lastBtc.c) + ' USDT';
-    document.getElementById('lastRatio').textContent = (lastRatio * 1e6).toFixed(3) + '（×100万）';
+    document.getElementById('lastRatio').textContent = (lastRatio * 1e6).toFixed(3) + t('ratioScale');
     document.getElementById('stPi').innerHTML = fmtPrice(lastPi.c) + ' <small>USDT</small>';
     document.getElementById('stBtc').innerHTML = fmtPrice(lastBtc.c) + ' <small>USDT</small>';
     document.getElementById('stRatio').textContent = (lastRatio * 1e6).toFixed(3);
@@ -318,13 +396,14 @@ function loadAll() {
     chgEl.className = 'v ' + (chg >= 0 ? 'up' : 'down');
 
     var now = new Date();
-    setStatus('取得時刻 ' + now.toLocaleString('ja-JP') + ' ／ ' + aligned.length + '本 ／ データ: OKX（予備 Gate.io）');
+    setStatus(t('fetched').replace('{time}', now.toLocaleString(LANG === 'ja' ? 'ja-JP' : 'en-US')).replace('{n}', aligned.length));
   }).catch(function (e) {
-    setStatus('データを取得できませんでした。通信環境を確認して「更新」を押してください。', true);
+    setStatus(t('fetchFail'), true);
   });
 }
 
 function startCharts() {
+  chartsStarted = true;
   loadAll();
   if (timer) clearInterval(timer);
   timer = setInterval(loadAll, 65000);
